@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Multi-Block Text Copier + Prompts",
+  "version": "4.1",
+  "description": "Копирует текст и картинки в буфер фрагментов, склеивает с промптом и отправляет на сервер стенографа",
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "clipboardWrite",
+    "activeTab"
+  ],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Multi-Block Text Copier + Prompts"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "copy_blocks_hotkey": {
+      "suggested_key": { "default": "Ctrl+Shift+Y" },
+      "description": "Копировать блоки (добавить фрагмент в буфер)"
+    },
+    "send_document_hotkey": {
+      "suggested_key": { "default": "Ctrl+Shift+U" },
+      "description": "Склеить буфер + промпт и отправить на сервер"
+    }
+  }
+}
