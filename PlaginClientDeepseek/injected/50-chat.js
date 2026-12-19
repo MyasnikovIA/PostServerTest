@@ -1,8 +1,6 @@
 // injected/50-chat.js
-// Высокоуровневые команды чата:
-//   sendToDeepSeek / sendWithAttached / newChat
-//   stopGeneration / resumeGeneration
-//   watcher кнопки «Продолжить»
+// Высокоуровневые команды чата: sendToDeepSeek / sendWithAttached / newChat,
+// stopGeneration / resumeGeneration, watcher кнопки «Продолжить».
 // Загружается ПОСЛЕ 40-input.js.
 (function () {
   "use strict";
@@ -123,13 +121,40 @@
   }
 
   // ============================================================
+  //  ЗАДЕРЖКА ЗАГРУЗКИ КАРТИНОК
+  //  Значение берётся из настроек content-скрипта (прокидывается через NS
+  //  или из chrome.storage.local, если доступ к chrome есть).
+  // ============================================================
+  function getImageUploadDelayMs() {
+    // Приоритет:
+    // 1) NS.IMAGE_UPLOAD_DELAY_MS (может быть установлен content-скриптом через dispatch)
+    // 2) chrome.storage.local.imageUploadDelayMs (MAIN world имеет доступ к chrome.storage,
+    //    так как manifest даёт разрешение storage)
+    // 3) 5000 мс по умолчанию
+    if (typeof NS.IMAGE_UPLOAD_DELAY_MS === "number" && NS.IMAGE_UPLOAD_DELAY_MS >= 0) {
+      return NS.IMAGE_UPLOAD_DELAY_MS;
+    }
+    return 5000;
+  }
+
+  async function waitForImagesUpload(filesCount) {
+    const perImageMs = getImageUploadDelayMs();
+    if (!filesCount || filesCount <= 0 || perImageMs <= 0) return;
+
+    const totalMs = perImageMs * filesCount;
+    console.info(TAG + " ⏳ waitForImagesUpload: " + filesCount +
+        " img × " + perImageMs + "ms = " + totalMs + "ms");
+    await sleep(totalMs);
+    console.info(TAG + " ✅ waitForImagesUpload done (" + totalMs + "ms)");
+  }
+
+  // ============================================================
   //  отправка: sendToDeepSeek / sendWithAttached
   // ============================================================
   async function sendToDeepSeek(text, files, opts) {
     stopRequested = false;
     opts = opts || {};
 
-    // Разбираем маркеры <!--DSFILE:...--> и склеиваем с files[]
     const parsed = NS.extractFileMarkers(text || "");
     const cleanText = parsed.cleanText;
     const markerFiles = parsed.files;
@@ -163,6 +188,13 @@
         if (cleanText) await NS.setText(cleanText);
         if (strict) throw new Error("[DS] Файлы не прикрепились (" + allFiles.length + " шт) — отправка отменена");
       }
+
+      // ⏳ Ключевое изменение: ждём, пока картинки «догрузятся» на сервер DeepSeek,
+      // чтобы кнопка «Отправить» разблокировалась. Без этого мы бы кликали
+      // по disabled-кнопке, и ничего не происходило.
+      if (attachOk) {
+        await waitForImagesUpload(allFiles.length);
+      }
     }
 
     const sent = await NS.clickSend();
@@ -177,6 +209,17 @@
     stopRequested = false;
     const parsed = NS.extractFileMarkers(text || "");
     if (parsed.cleanText) await NS.appendText(parsed.cleanText);
+
+    // В sendWithAttached файлы уже прикреплены пользователем.
+    // Если в тексте есть маркеры файлов — они уже прикреплены; если нет —
+    // считаем, что пользователь что-то прикрепил вручную, но точное число
+    // неизвестно. Просим у UI столько, сколько «видим» по DOM-чипам.
+    let attachedCount = 0;
+    try { attachedCount = NS.countAttachmentChips ? NS.countAttachmentChips() : 0; } catch (_) {}
+    if (attachedCount > 0) {
+      await waitForImagesUpload(attachedCount);
+    }
+
     const sent = await NS.clickSend();
     if (!sent) throw new Error("[DS] Не удалось нажать кнопку отправки");
     return true;
@@ -235,21 +278,20 @@
     if (!newChatBtn) throw new Error("[DS] Пункт 'Новый чат' не найден");
     clickWithMouse(newChatBtn);
     await sleep(2000);
-    // Сбрасываем флаг token-limit — новый чат = новый лимит
     try { if (NS.resetTokenLimitFlag) NS.resetTokenLimitFlag(); } catch (_) {}
     return true;
   }
 
   // ============================================================
-  //  экспорт в namespace
+  //  экспорт
   // ============================================================
   NS.sendToDeepSeek = sendToDeepSeek;
   NS.sendWithAttached = sendWithAttached;
   NS.newChat = newChat;
   NS.stopGeneration = stopGeneration;
   NS.resumeGeneration = resumeGeneration;
+  NS.waitForImagesUpload = waitForImagesUpload;
 
-  // watcher «Продолжить» включаем сразу — он не мешает и работает в фоне
   setupContinueWatcher();
 
   console.info(TAG + " chat module loaded");

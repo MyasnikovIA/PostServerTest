@@ -72,7 +72,6 @@
   }
 
   function registerTabMain() {
-    // hello + запрос начального состояния + начальный mode-state + pluginRegister
     NS.postLog("hello", JSON.stringify({
       url: location.href,
       ua:  navigator.userAgent
@@ -82,6 +81,16 @@
       if (NS.reportModes) NS.reportModes(true);
     }, 500);
     NS.pluginRegister();
+
+    // Прокидываем настройки в MAIN world (задержка загрузки картинок).
+    try {
+      window.dispatchEvent(new CustomEvent("__ds_set_config__", {
+        detail: {
+          imageUploadDelayMs: NS.IMAGE_UPLOAD_DELAY_MS,
+          sendButtonWaitMs:   NS.SEND_BUTTON_WAIT_MS
+        }
+      }));
+    } catch (_) {}
   }
 
   function connectSSE() {

@@ -174,6 +174,19 @@
     el.dispatchEvent(new MouseEvent("mouseup", opts));
     el.dispatchEvent(new MouseEvent("click", opts));
   };
-
+  // ============================================================
+  //  Конфиг из content-скрипта (задержка загрузки картинок и т.п.)
+  // ============================================================
+  NS.EVT_SET_CONFIG = "__ds_set_config__";
+  window.addEventListener(NS.EVT_SET_CONFIG, function (evt) {
+    const d = evt.detail || {};
+    if (typeof d.imageUploadDelayMs === "number") {
+      NS.IMAGE_UPLOAD_DELAY_MS = d.imageUploadDelayMs;
+      console.info(NS.TAG + " config: imageUploadDelayMs=" + d.imageUploadDelayMs);
+    }
+    if (typeof d.sendButtonWaitMs === "number") {
+      NS.SEND_BUTTON_WAIT_MS = d.sendButtonWaitMs;
+    }
+  });
   console.info(NS.TAG + " guard ready (namespace=window.__DS_INJ__)");
 })();
